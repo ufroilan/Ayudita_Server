@@ -22,6 +22,7 @@ use crate::state::{Conn, ConnCmd, Shared};
 use crate::store::{AskReason, Job, JobState, Source};
 use crate::ticket::Paper;
 use crate::tray::{self, Tray};
+use crate::update::Update;
 use crate::worker;
 use theme::{Pal, badge, ghost_button, pal, pill, primary_button, section, strong};
 
@@ -52,6 +53,8 @@ pub struct App {
     dev_unlocked: bool,
     screenshot: Option<(PathBuf, Instant)>,
     logo: egui::TextureHandle,
+    /// La versión cuya descarga ya se abrió: el aviso pasa a explicar cómo instalarla.
+    update_opened: Option<String>,
 }
 
 impl App {
@@ -95,6 +98,7 @@ impl App {
             dev_unlocked: false,
             screenshot: opts.screenshot.map(|p| (p, Instant::now())),
             logo,
+            update_opened: None,
         }
     }
 
@@ -130,8 +134,26 @@ impl eframe::App for App {
         }
         let (_, summary) = overall(&self.shared, &theme::LIGHT);
         let paused = self.shared.status().paused;
+        let update = self.shared.status().update.clone();
         if let Some(tray) = &mut self.tray {
-            tray.sync(&format!("Ayudita Comandas · {summary}"), paused);
+            let tooltip = match &update {
+                Some(u) => format!(
+                    "Ayudita Comandas · {summary} · Actualiza a la v{}",
+                    u.version
+                ),
+                None => format!("Ayudita Comandas · {summary}"),
+            };
+            tray.sync(&tooltip, paused);
+        }
+
+        // La app vive en la bandeja: por cada versión nueva se abre la ventana, una sola vez.
+        if let Some(u) = update {
+            let mut cfg = self.shared.cfg();
+            if cfg.update_announced != u.version {
+                cfg.update_announced = u.version;
+                self.shared.set_cfg(cfg);
+                self.shared.status().show_window = true;
+            }
         }
 
         // Si hay algo que preguntar, se enseña la ventana.
@@ -197,6 +219,17 @@ impl eframe::App for App {
                         .stroke(Stroke::new(1.0, theme::tint(p.bg, p.warning, 0.35))),
                 )
                 .show(ui, |ui| self.dev_bar(ui, &p));
+        }
+        let update = self.shared.status().update.clone();
+        if let Some(update) = update {
+            egui::Panel::top("update")
+                .frame(
+                    Frame::new()
+                        .fill(theme::tint(p.bg, p.primary, 0.12))
+                        .inner_margin(Margin::symmetric(14, 7))
+                        .stroke(Stroke::new(1.0, theme::tint(p.bg, p.primary, 0.35))),
+                )
+                .show(ui, |ui| self.update_bar(ui, &p, &update));
         }
         egui::Panel::bottom("bottom")
             .frame(
@@ -316,6 +349,53 @@ impl App {
                         self.shared.send(ConnCmd::Reload);
                     }
                 }
+            });
+        });
+    }
+
+    fn update_bar(&mut self, ui: &mut Ui, p: &Pal, update: &Update) {
+        let opened = self.update_opened.as_ref() == Some(&update.version);
+        // Hay que salir antes de abrir la nueva: con esta abierta, la otra se cierra sola.
+        let (title, detail) = if opened {
+            let steps = if cfg!(target_os = "macos") {
+                "Cuando se descargue, sal de la app, abre el .dmg y arrástrala a Aplicaciones."
+            } else if cfg!(windows) {
+                "Cuando se descargue, sal de la app y abre el archivo nuevo."
+            } else {
+                "Cuando se descargue, sal de la app, descomprímelo y ejecuta instalar.sh."
+            };
+            (format!("Descargando la versión {}", update.version), steps)
+        } else {
+            (
+                format!(
+                    "Es necesario actualizar: ya está la versión {}",
+                    update.version
+                ),
+                concat!(
+                    "Tienes la ",
+                    env!("CARGO_PKG_VERSION"),
+                    ". Tus ajustes y tu sesión se conservan."
+                ),
+            )
+        };
+        // Primero los botones, a la derecha; el texto ocupa lo que queda.
+        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+            if opened {
+                if primary_button(ui, "Salir de la app", true).clicked() {
+                    self.quitting = true;
+                    ui.ctx().send_viewport_cmd(ViewportCommand::Close);
+                }
+                if ghost_button(ui, RichText::new("Descargar otra vez").size(12.5)).clicked() {
+                    open_path(std::path::Path::new(&update.url));
+                }
+            } else if primary_button(ui, "Descargar", true).clicked() {
+                open_path(std::path::Path::new(&update.url));
+                self.update_opened = Some(update.version.clone());
+            }
+            ui.with_layout(Layout::top_down(Align::Min), |ui| {
+                ui.spacing_mut().item_spacing.y = 1.0;
+                ui.label(strong(title).size(13.0).color(p.strong));
+                ui.label(RichText::new(detail).size(12.0).color(p.text));
             });
         });
     }

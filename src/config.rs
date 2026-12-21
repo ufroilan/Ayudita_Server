@@ -63,6 +63,8 @@ pub struct Config {
     /// Tipos de `place.type` que imprime este PC. Vacío = todos.
     /// Preparado para separar cocina y barra; sin interfaz en la primera versión.
     pub place_types: Vec<String>,
+    /// La última versión nueva por la que ya se abrió la ventana (se abre una vez por versión).
+    pub update_announced: String,
 }
 
 impl Default for Config {
@@ -77,6 +79,7 @@ impl Default for Config {
             show_prices: false,
             autostart: true,
             place_types: Vec::new(),
+            update_announced: String::new(),
         }
     }
 }

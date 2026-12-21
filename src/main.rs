@@ -16,6 +16,7 @@ mod store;
 mod ticket;
 mod tray;
 mod ui;
+mod update;
 mod worker;
 
 use std::path::PathBuf;
@@ -52,6 +53,7 @@ Variables de entorno de desarrollo:
   AYUDITA_SESION_EN_ARCHIVO=1        Guarda las cookies en un archivo en vez del llavero.
   AYUDITA_CAPTURA=archivo.png        Guarda una captura de la ventana a los 3 s.
   AYUDITA_CAPTURA_SALIR=1            …y cierra la app después.
+  AYUDITA_ACTUALIZACIONES=URL        Busca ahí la última versión en vez de en GitHub.
   RUST_LOG=debug                     Más registro en la consola.
 
 La pestaña Desarrollo de Ajustes solo aparece al pulsar Option + D (Alt + D en Windows y Linux).
@@ -135,6 +137,7 @@ fn main() {
     rt.spawn(worker::run_printer(shared.clone()));
     rt.spawn(worker::run_poller(shared.clone()));
     rt.spawn(worker::refresh_printers(shared.clone()));
+    rt.spawn(update::run(shared.clone()));
     if flag("--comanda-demo") {
         let s = shared.clone();
         rt.spawn(async move {

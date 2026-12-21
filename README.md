@@ -49,6 +49,13 @@ pulsar **Option + D** (Alt + D en Windows y Linux).
 Al salir de la app («Salir» en la bandeja) se borran los archivos temporales: las comandas de la
 impresora virtual y los `.tmp`. La cola, los ajustes y la sesión se conservan.
 
+### Actualizaciones
+
+Al arrancar y cada 6 horas la app mira si hay una versión nueva. Si la hay, enseña una banda «Es
+necesario actualizar» con el botón **Descargar**, que baja el paquete de tu sistema; luego hay que
+salir de la app e instalarlo como la primera vez. La ventana se abre sola una vez por cada versión
+nueva. Mientras tanto sigue imprimiendo, y al actualizar se conservan los ajustes, la cola y la sesión.
+
 ### Lo que llegó mientras estaba apagada
 
 Al conectarse, la app pide a Ayudita lo que llegó mientras no escuchaba y **no lo imprime sola**:
@@ -170,7 +177,8 @@ en archivo: no toca el llavero),
 `AYUDITA_SESION_EN_ARCHIVO=1` (cookies en archivo en vez del llavero, evita los avisos del llavero
 de macOS al recompilar), `AYUDITA_CAPTURA=archivo.png` (+ `AYUDITA_CAPTURA_ESPERA`,
 `AYUDITA_CAPTURA_SALIR=1`, `AYUDITA_CAPTURA_VISTA=cola|ajustes`) para capturas automáticas de la
-ventana, y `AYUDITA_TEMA=claro|oscuro` para forzar un tema.
+ventana, `AYUDITA_ACTUALIZACIONES=URL` (dónde buscar la última versión, con el formato de la API de
+GitHub, para probar el aviso) y `AYUDITA_TEMA=claro|oscuro` para forzar un tema.
 
 ### Prueba con Ayudita real
 
@@ -194,6 +202,7 @@ src/escpos.rs        líneas → bytes ESC/POS, página de códigos PC850, estad
 src/printer/         sistema (CUPS / Windows), red, USB, archivos
 src/ui/              la ventana, el tema de Ayudita, los ajustes y la vista previa en papel
 src/tray.rs          icono de la bandeja
+src/update.rs        aviso de versión nueva (último release de GitHub)
 src/autostart.rs     arrancar con el sistema (solo en compilaciones release)
 src/dev.rs           comandas de ejemplo del modo desarrollador
 examples/mock_ayudita.rs   Ayudita simulado
@@ -223,8 +232,9 @@ sólo si los tres arrancan, publica el release con:
 
 **La versión va en el nombre** y sale de `Cargo.toml`. Ayudita pregunta a la API de GitHub cuál es
 el último release y enlaza a cada archivo por cómo termina (`-macos.dmg`, `-windows.exe`,
-`-linux.tar.gz`): una etiqueta nueva es lo que se descarga, sin tocar Ayudita. **No cambies esos
-finales** sin cambiar también `app/config/downloads.ts` en Ayudita.
+`-linux.tar.gz`): una etiqueta nueva es lo que se descarga, sin tocar Ayudita. La propia app hace lo
+mismo para avisar de que hay versión nueva (`src/update.rs`). **No cambies esos
+finales** sin cambiar también `src/update.rs` y `app/config/downloads.ts` en Ayudita.
 
 ```bash
 # Sube la versión en Cargo.toml, y después (el CI comprueba que coinciden):

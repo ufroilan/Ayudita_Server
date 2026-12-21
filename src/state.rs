@@ -11,6 +11,7 @@ use tokio::sync::{Notify, mpsc};
 use crate::config::{Config, Paths, PrinterSel};
 use crate::printer::{PState, PrinterStatus, SimFail, SystemPrinters, Target, UsbPrinter};
 use crate::store::Store;
+use crate::update::Update;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Conn {
@@ -87,6 +88,8 @@ pub struct Status {
     /// Un aviso pasajero para la barra de estado (p. ej. «No se pudo pedir lo pendiente»).
     pub notice: Option<(String, Instant)>,
     pub show_window: bool,
+    /// La versión nueva que se puede descargar, si la hay.
+    pub update: Option<Update>,
 }
 
 pub struct Shared {
@@ -125,6 +128,7 @@ impl Shared {
                 paused: false,
                 notice: None,
                 show_window: false,
+                update: None,
             }),
             dev,
             wake_worker: Notify::new(),
